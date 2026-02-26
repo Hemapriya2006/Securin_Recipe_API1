@@ -1,0 +1,215 @@
+Recipe.java:
+
+
+package com.example.demo.Entity;
+import jakarta.persistence.*;
+@Entity
+public class Recipe {
+   @Id
+   @GeneratedValue(strategy=GenerationType.IDENTITY)
+   private Long id;
+   private String title;
+   private String cuisine;
+   private int prepTime;
+   private int cookTime;
+   private int totalTime;
+   private double rating;
+   @PrePersist
+   @PreUpdate
+   public void calculateTotal() {
+    this.totalTime = this.prepTime + this.cookTime;
+  }
+
+   public Recipe() {}
+   public Recipe(String title, String cuisine, int prepTime, int cookTime,double rating)
+   {
+    this.title=title;
+    this.cuisine=cuisine;
+    this.prepTime=prepTime;
+    this.cookTime=cookTime;
+    this.rating=rating;
+   } 
+   public String getTitle()
+   {
+    return title;
+   }
+   public String getCuisine()
+   {
+    return cuisine;
+   }
+   public int getPrepTime()
+   {
+    return prepTime;
+   }
+   public int getCookTime()
+   {
+    return cookTime;
+   }
+   public int getTotalTime()
+   {
+    return totalTime;
+   }
+   public double getRating()
+   {
+    return rating;
+   }
+   public Long getId()
+   {
+    return id;
+   }
+   public void setTitle(String title)
+   {
+    this.title=title;
+   }
+   public void setCuisine(String cuisine)
+   {
+    this.cuisine=cuisine;
+   }
+   public void setPrepTime(int prepTime)
+   {
+    this.prepTime=prepTime;
+   }
+   public void setCookTime(int cookTime)
+   {
+    this.cookTime=cookTime;
+   }
+   public void setTotalTime(int prepTime, int cookTime)
+   {
+     totalTime=this.prepTime+this.cookTime;
+   }
+   public void setRating(double rating)
+   {
+    this.rating=rating;
+   }
+   public void setId(Long id)
+   {
+    this.id=id;
+   }
+}
+
+
+
+
+RecipeRepository.java
+
+
+package com.example.demo.Repository;
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.example.demo.Entity.*;
+@Repository
+public interface RecipeRepository extends JpaRepository <Recipe, Long>{
+
+    
+}
+
+
+
+
+RecipeService.java
+
+
+package com.example.demo.Service;
+import java.io.InputStream;
+
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+
+import org.springframework.data.domain.Sort;
+
+import com.example.demo.Repository.*;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import com.example.demo.Repository.RecipeRepository;
+import com.example.demo.Entity.*;
+
+@Service
+public class RecipeService {
+    private RecipeRepository repo;
+ 
+
+    public RecipeService(RecipeRepository repo)
+    {
+        this.repo=repo;
+    }
+    public void loadData()
+    {
+        if(repo.count()>0)
+        {
+            return;
+        }
+        try
+        {
+            ObjectMapper mapper = new ObjectMapper();
+            InputStream is=getClass().getResourceAsStream("/US_recipes_null.json");
+            Map<String, Recipe> map = mapper.readValue(is, new TypeReference<Map<String, Recipe>>() {});
+           List<Recipe> list = new ArrayList<>(map.values());
+           repo.saveAll(list);
+
+            
+        }
+        catch(Exception e)
+        {
+           e.printStackTrace();
+        }
+    }
+    public Page<com.example.demo.Entity.Recipe> getByLimit(int limit)
+    {
+        
+      Pageable page=PageRequest.of(0,limit,Sort.by(Sort.Direction.DESC,"rating"));
+      return repo.findAll(page);
+
+    }
+    public List<com.example.demo.Entity.Recipe> getAll()
+    {
+        return repo.findAll();
+    }
+   
+
+}
+
+
+
+RecipController.java
+
+
+package com.example.demo.Controller;
+import org.springframework.data.domain.Page;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+import com.example.demo.Entity.Recipe;
+import com.example.demo.Service.*;
+@RestController
+@RequestMapping("/recipe")
+public class RecipeController {
+    private RecipeService service;
+    public RecipeController(RecipeService service)
+    {
+        this.service=service;
+    }
+    @GetMapping("/post")
+    public String setData()
+    {
+       service.loadData();
+       return "Data loaded successfully";
+    }
+    @GetMapping
+    public List<Recipe> getAll()
+    {
+        return service.getAll();
+    } 
+    @GetMapping("/limit")
+    public Page<Recipe> getByLimitValue(@RequestParam int limit)
+    {
+        return service.getByLimit(limit);
+    }   
+}
